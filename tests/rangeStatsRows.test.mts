@@ -101,6 +101,8 @@ function stats(over: Partial<RangeStats> = {}): RangeStats {
     levelRuns: [],
     aaGained: 0,
     aaGainEvents: 0,
+    aaPerHourActive: null,
+    aaPointsPerHourActive: null,
     zones: [],
     combos: [],
     clipped: false

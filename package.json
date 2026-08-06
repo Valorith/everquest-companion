@@ -51,7 +51,7 @@
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck:tests": "tsc --noEmit -p tsconfig.tests.json",
     "typecheck:infra": "tsc --noEmit -p infra/tsconfig.json",
-    "typecheck": "npm run typecheck:node && npm run typecheck:web && npm run typecheck:infra",
+    "typecheck": "npm run typecheck:node && npm run typecheck:web && npm run typecheck:tests && npm run typecheck:infra",
     "dist": "npm run build && electron-builder --win",
     "dist:dir": "npm run build && electron-builder --win --dir"
   },

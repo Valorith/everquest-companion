@@ -123,10 +123,12 @@ test('the per-mob list groups slay the same way, over sample-scaled numbers', ()
   const tl: TimelineView = {
     id: 'e1',
     name: 'a decaying skeleton',
+    startTs: 0,
     durationMs: 10_000,
     lanes: [],
     events,
     stanceSpans: [],
+    markers: [],
     // downsampled 1-in-2 → every count/total is a scaled estimate; the group must sum the
     // SAME estimates its children display (the `~` chip explains the scaling to the user).
     downsampled: true,

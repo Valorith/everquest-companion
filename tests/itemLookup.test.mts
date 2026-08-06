@@ -354,7 +354,7 @@ test('a non-tradeskill |playercrafted stays PROSE — playerCrafted is never inf
   assert.equal(k.craftedBy, undefined)
   assert.equal(k.craftedNote, 'Non-Tradeskill (Quest)')
   assert.equal(
-    craftedByLabel({ name: 'Coin of Tash', lore: false, quest: false, questUses: [], cached: false, ...k }),
+    craftedByLabel({ name: 'Coin of Tash', ...k, cached: false }),
     'Non-Tradeskill (Quest)'
   )
 })

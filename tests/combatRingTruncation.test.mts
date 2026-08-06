@@ -239,10 +239,12 @@ test('truncation alone (no downsampling) still labels — the predicate is the L
   const tl: TimelineView = {
     id: 'e1',
     name: MOB,
+    startTs: 0,
     durationMs: 10_000,
     lanes: [],
     events: [ev(100), ev(200)],
     stanceSpans: [],
+    markers: [],
     downsampled: false,
     rawCount: 2,
     totalCount: 10,

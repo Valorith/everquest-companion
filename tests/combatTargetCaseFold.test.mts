@@ -75,10 +75,12 @@ const EVENTS: TimelineEvent[] = [
 const TL: TimelineView = {
   id: 'e1',
   name: MOB,
+  startTs: 0,
   durationMs: 7_000,
   lanes: [],
   events: EVENTS,
   stanceSpans: [],
+  markers: [],
   downsampled: false,
   rawCount: EVENTS.length,
   totalCount: EVENTS.length,

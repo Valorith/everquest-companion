@@ -47,10 +47,10 @@ function replay(lines: string[], withEpoch = false): ProgressionSnap {
   for (const raw of lines) {
     const ev = parseEvent(raw, seq++)
     if (!ev) continue
-    mod.onEvent(ev, false)
+    mod.onEvent(ev)
     if (withEpoch) {
       const epochEv = epoch.observe(ev)
-      if (epochEv) mod.onEvent(epochEv, false)
+      if (epochEv) mod.onEvent(epochEv)
     }
   }
   return mod.snapshot().state
@@ -418,7 +418,7 @@ test('retention: the exp cap drops oldest-first and publishes an honest floor', 
   const base = T('Sat Aug 01 00:00:00 2026')
   const n = EXP_CAP + 3000
   for (let i = 0; i < n; i++) {
-    mod.onEvent({ kind: 'expGain', seq: i, ts: base + i * 1000, raw: '', party: false, pct: 1 }, false)
+    mod.onEvent({ kind: 'expGain', seq: i, ts: base + i * 1000, raw: '', party: false, pct: 1 })
   }
   const snap = mod.snapshot().state
 

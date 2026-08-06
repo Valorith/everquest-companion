@@ -176,7 +176,8 @@ test('the set lint names every unreachable socket', () => {
   assert.deepEqual(kinds, ['HEAD:slot', 'NECK:unknown-donor', 'PRIMARY:class', 'PRIMARY:no-host', 'WRIST:haste'])
   // Messages state the situation, not the method (UI convention), and name the donor.
   const haste = planWarnings(p, donors).find((w) => w.kind === 'haste')
-  assert.ok(haste?.message.includes('Flowing Black Robe'))
+  assert.ok(haste)
+  assert.ok(haste.message.includes('Flowing Black Robe'))
   assert.equal(haste.socket, 'worn')
 })
 

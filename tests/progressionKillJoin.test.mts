@@ -53,10 +53,10 @@ function replayModule(lines: string[], withEpoch: boolean): ProgressionModule {
   for (const raw of lines) {
     const ev = parseEvent(raw, seq++)
     if (!ev) continue
-    mod.onEvent(ev, false)
+    mod.onEvent(ev)
     if (withEpoch) {
       const epochEv = epoch.observe(ev)
-      if (epochEv) mod.onEvent(epochEv, false)
+      if (epochEv) mod.onEvent(epochEv)
     }
   }
   return mod
@@ -196,13 +196,13 @@ test('exp join: one line, one kill — consumed, never double-attributed, never 
   const base = T('Sat Aug 01 00:00:00 2026')
   let seq = 0
   const exp = (dt: number, pct?: number, party = false): void => {
-    mod.onEvent({ kind: 'expGain', seq: seq++, ts: base + dt, raw: '', party, pct }, false)
+    mod.onEvent({ kind: 'expGain', seq: seq++, ts: base + dt, raw: '', party, pct })
   }
   const kill = (dt: number, name: string): void => {
-    mod.onEvent({ kind: 'death', seq: seq++, ts: base + dt, raw: '', name, bySelf: true }, false)
+    mod.onEvent({ kind: 'death', seq: seq++, ts: base + dt, raw: '', name, bySelf: true })
   }
 
-  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' }, false)
+  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' })
   exp(1000, 2.5) // claimed by the kill on the same second
   kill(1000, 'a skeleton')
   kill(1100, 'a decayed skeleton') // the line is GONE — one line pays one kill
@@ -233,11 +233,8 @@ test('exp join: one line, one kill — consumed, never double-attributed, never 
   // The window is a real boundary, not a fudge: exactly KILL_EXP_JOIN_MS still joins.
   const edge = new ProgressionModule()
   edge.reset()
-  edge.onEvent({ kind: 'expGain', seq: 0, ts: base, raw: '', party: false, pct: 9 }, false)
-  edge.onEvent(
-    { kind: 'death', seq: 1, ts: base + KILL_EXP_JOIN_MS, raw: '', name: 'a rat', bySelf: true },
-    false
-  )
+  edge.onEvent({ kind: 'expGain', seq: 0, ts: base, raw: '', party: false, pct: 9 })
+  edge.onEvent({ kind: 'death', seq: 1, ts: base + KILL_EXP_JOIN_MS, raw: '', name: 'a rat', bySelf: true })
   assert.equal(edge.snapshot().state.recentKills[0].expPct, 9)
 })
 
@@ -247,13 +244,10 @@ test('exp join: a witnessed kill consumes its own experience line and records no
   const mod = new ProgressionModule()
   mod.reset()
   const base = T('Sat Aug 01 00:00:00 2026')
-  mod.onEvent({ kind: 'expGain', seq: 0, ts: base, raw: '', party: true, pct: 1.5 }, false)
+  mod.onEvent({ kind: 'expGain', seq: 0, ts: base, raw: '', party: true, pct: 1.5 })
   // Somebody else's killing blow — never bound as a pet here, so it is witnessed.
-  mod.onEvent(
-    { kind: 'death', seq: 1, ts: base, raw: '', name: 'a griffon', bySelf: false, killer: 'Dranix' },
-    false
-  )
-  mod.onEvent({ kind: 'death', seq: 2, ts: base + 500, raw: '', name: 'a griffawn', bySelf: true }, false)
+  mod.onEvent({ kind: 'death', seq: 1, ts: base, raw: '', name: 'a griffon', bySelf: false, killer: 'Dranix' })
+  mod.onEvent({ kind: 'death', seq: 2, ts: base + 500, raw: '', name: 'a griffawn', bySelf: true })
 
   const snap = mod.snapshot().state
   assert.equal(snap.witnessTs.length, 1)
@@ -270,10 +264,7 @@ test('recent kills: the ring keeps the newest RECENT_KILL_CAP and never moves `d
   const base = T('Sat Aug 01 00:00:00 2026')
   const n = RECENT_KILL_CAP * 3
   for (let i = 0; i < n; i++) {
-    mod.onEvent(
-      { kind: 'death', seq: i, ts: base + i * 1000, raw: '', name: `mob ${String(i)}`, bySelf: true },
-      false
-    )
+    mod.onEvent({ kind: 'death', seq: i, ts: base + i * 1000, raw: '', name: `mob ${String(i)}`, bySelf: true })
   }
   const snap = mod.snapshot().state
 
@@ -300,14 +291,14 @@ test('applyProgressionDelta: replaying flushes reproduces main’s ring row for 
   const base = T('Sat Aug 01 00:00:00 2026')
   let held = EMPTY_PROGRESSION
   let seq = 0
-  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' }, false)
+  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' })
 
   // Flush at IRREGULAR intervals so a drop lands mid-flush as well as on a boundary — exactly the
   // interleaving the append-then-splice order exists to reproduce.
   for (let i = 0; i < RECENT_KILL_CAP * 4; i++) {
     const ts = base + (i + 1) * 1000
-    if (i % 3 === 0) mod.onEvent({ kind: 'expGain', seq: seq++, ts, raw: '', party: false, pct: 1.5 }, false)
-    mod.onEvent({ kind: 'death', seq: seq++, ts, raw: '', name: `mob ${String(i)}`, bySelf: true }, false)
+    if (i % 3 === 0) mod.onEvent({ kind: 'expGain', seq: seq++, ts, raw: '', party: false, pct: 1.5 })
+    mod.onEvent({ kind: 'death', seq: seq++, ts, raw: '', name: `mob ${String(i)}`, bySelf: true })
     if (i % 7 === 3) {
       const mid = mod.flushDelta()
       if (mid) held = applyProgressionDelta(held, mid.delta)
@@ -335,14 +326,14 @@ test('applyProgressionDelta: offline intervals arrive whole, in order, across fl
   const base = T('Sat Aug 01 00:00:00 2026')
   let held = EMPTY_PROGRESSION
   let seq = 0
-  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' }, false)
+  mod.onEvent({ kind: 'zone', seq: seq++, ts: base, raw: '', zone: 'Befallen' })
   for (let i = 0; i < 5; i++) {
     const at = base + i * 4 * 3_600_000
     // The gap as sessionDetector states it: out at `fromTs`, back at the Welcome (`toTs`).
-    mod.onEvent(
-      { kind: 'offlineGap', seq: seq++, ts: at + 3_600_000, raw: '', fromTs: at, toTs: at + 3_600_000, camped: i % 2 === 0 },
-      false
-    )
+    mod.onEvent({
+      kind: 'offlineGap', seq: seq++, ts: at + 3_600_000, raw: '',
+      fromTs: at, toTs: at + 3_600_000, camped: i % 2 === 0
+    })
     // Flush between some of them so the consumer merges across a boundary, not in one gulp.
     if (i % 2 === 1) {
       const mid = mod.flushDelta()
@@ -360,7 +351,7 @@ test('applyProgressionDelta: offline intervals arrive whole, in order, across fl
   assert.deepEqual(held.offlineCamped, [1, 0, 1, 0, 1])
   assert.equal(truth.dropped, 0, 'five logouts are nowhere near the cap')
   // A zero-length or inverted gap is not evidence of anything and is never stored.
-  mod.onEvent({ kind: 'offlineGap', seq: seq++, ts: base, raw: '', fromTs: base, toTs: base, camped: false }, false)
+  mod.onEvent({ kind: 'offlineGap', seq: seq++, ts: base, raw: '', fromTs: base, toTs: base, camped: false })
   assert.equal(mod.snapshot().state.offlineStart.length, 5)
 })
 

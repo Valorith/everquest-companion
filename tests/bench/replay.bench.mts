@@ -115,12 +115,12 @@ function resolveInput(): BenchInput {
 // ------------------------------------------------------------------------------- the boot
 
 function launch(input: BenchInput): Promise<ElectronApplication> {
-  const env: NodeJS.ProcessEnv = {
-    ...process.env,
-    EQ_E2E: '1',
-    EQ_E2E_USER_DATA: BENCH_USER_DATA,
-    NODE_ENV: 'production'
-  }
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(process.env).filter((entry): entry is [string, string] => entry[1] !== undefined)
+  )
+  env.EQ_E2E = '1'
+  env.EQ_E2E_USER_DATA = BENCH_USER_DATA
+  env.NODE_ENV = 'production'
   if (input.installDir) env.EQ_INSTALL_DIR = input.installDir
   else delete env.EQ_INSTALL_DIR
   return electron.launch({

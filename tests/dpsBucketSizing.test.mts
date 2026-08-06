@@ -25,10 +25,11 @@ const LIVE_WINDOW_MS = 120_000
 function tl(durationMs: number): TimelineView {
   const events: TimelineView['events'] = []
   for (let t = 0; t < durationMs; t += 1000) {
-    events.push({ t, kind: 'you', lane: 'Melee', category: 'melee', amount: 100 })
+    events.push({ t, kind: 'you', lane: 'Melee', category: 'melee', amount: 100, crit: false })
   }
   return {
     id: 'f1',
+    name: 'synthetic fight',
     startTs: 1_000_000,
     durationMs,
     lanes: [{ lane: 'Melee', category: 'melee', total: 100 * events.length, kind: 'you' }],

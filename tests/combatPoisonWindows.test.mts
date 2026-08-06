@@ -53,7 +53,7 @@ import { CombatEngine } from '../src/main/combat/engine'
 import { COMBAT_POISON_LINES, MAX_COMBAT_COATS, POISONS, coatLineKey } from '../src/shared/poisons'
 import { coatRows } from '../src/renderer/src/features/combat/procRows'
 import type { LogEvent } from '../src/shared/logEvents'
-import type { CombatSnapshot, ProcsView, SegmentView, TimelineView } from '../src/shared/combat'
+import type { CombatSnapshot, ProcsView, SegmentView, SkillView, TimelineView } from '../src/shared/combat'
 
 const FIXTURES = join(dirname(fileURLToPath(import.meta.url)), 'fixtures')
 
@@ -294,7 +294,7 @@ test('W36 engine: proc counts are IDENTITIES over the zone, and poison damage is
     const you = seg.entities.find((e) => e.id === 'you')
     assert.ok(you, `${id} has a You row`)
     for (const lane of seg.procs.poisonDamage) {
-      const skill = you.skills.find((s) => s.name === lane.name)
+      const skill: SkillView | undefined = you.skills.find((s) => s.name === lane.name)
       assert.ok(skill, `${id}: poison lane ${lane.name} exists on the You row`)
       assert.equal(lane.total, skill.total, `${id}: ${lane.name} total matches the meter`)
       assert.equal(lane.count, skill.hits, `${id}: ${lane.name} hits match the meter`)

@@ -24,7 +24,7 @@ import {
 } from '../src/shared/spellLevels'
 
 const spells: { name: string; classes?: string }[] = spellsJson.spells
-const ABBRS: string[] = [...CLASS_ABBRS]
+const ABBRS = [...CLASS_ABBRS]
 
 /** One pass over the whole committed DB, shared by the coverage assertions. */
 const scans = spells.map((s) => ({ name: s.name, ...scanSpellClasses(s.classes) }))
@@ -129,7 +129,7 @@ test('BER, MNK and WAR are placed by ZERO spells — the honest absence, not a p
   // so a level-up panel must fall back to skills for them rather than showing an empty list
   // it believes is a lookup failure.
   const placed = new Set(allPairs.map((p) => p.cls))
-  for (const abbr of ['BER', 'MNK', 'WAR']) assert.equal(placed.has(abbr), false, `${abbr} gained spells`)
+  for (const abbr of ['BER', 'MNK', 'WAR'] as const) assert.equal(placed.has(abbr), false, `${abbr} gained spells`)
   // …and every other class IS placed, so an empty set can never pass this suite quietly.
   for (const abbr of ABBRS) {
     if (abbr === 'BER' || abbr === 'MNK' || abbr === 'WAR') continue

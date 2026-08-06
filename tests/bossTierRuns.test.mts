@@ -80,7 +80,7 @@ function interval(id: string, startTs: number, endTs: number | null): ComboInter
     startHi: startTs,
     endLo: endTs,
     endHi: endTs,
-    startReason: 'evidence',
+    startReason: 'evidenceShift',
     expectedSlots: 3,
     slots: [],
     levelLo: null,

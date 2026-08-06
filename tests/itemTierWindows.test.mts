@@ -51,10 +51,10 @@ function replay(lines: string[], withEpoch = false): ItemTiersSnap {
   for (const raw of lines) {
     const ev = parseEvent(raw, seq++)
     if (!ev) continue
-    mod.onEvent(ev, false)
+    mod.onEvent(ev)
     if (withEpoch) {
       const epochEv = epoch.observe(ev)
-      if (epochEv) mod.onEvent(epochEv, false)
+      if (epochEv) mod.onEvent(epochEv)
     }
   }
   return mod.snapshot().state

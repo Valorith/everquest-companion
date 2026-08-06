@@ -61,8 +61,12 @@ function fire(events: readonly LogEvent[], defs: readonly AlertDef[] = [CATCH_AL
 }
 
 let seq = 0
+type SyntheticLogEvent<E extends LogEvent = LogEvent> = E extends LogEvent
+  ? Partial<E> & Pick<E, 'kind'>
+  : never
+
 /** A synthetic event carrying exactly the fields the extractor reads. */
-function ev(partial: Partial<LogEvent> & { kind: LogEvent['kind'] }): LogEvent {
+function ev(partial: SyntheticLogEvent): LogEvent {
   seq += 1
   return { seq, ts: 1_700_000_000_000 + seq * 1000, raw: `raw-${partial.kind}-${seq}`, ...partial } as LogEvent
 }
@@ -97,56 +101,56 @@ test('a real resist line carries its spell; a real zone line carries none', () =
 
 test('every family that KNOWS the spell attaches it, under whatever name it spells it', () => {
   // The three exceptions are the whole reason the extractor is a table and not a property read.
-  const cases: { kind: LogEvent['kind']; event: Partial<LogEvent>; expect: string }[] = [
-    { kind: 'castBegin', event: { spell: 'Clarity II' }, expect: 'Clarity II' },
-    { kind: 'castFizzle', event: { spell: 'Allure VI' }, expect: 'Allure VI' },
-    { kind: 'castInterrupted', event: { spell: 'Rune I' }, expect: 'Rune I' },
-    { kind: 'resist', event: { spell: 'Mesmerization III' }, expect: 'Mesmerization III' },
-    { kind: 'cc', event: { mob: 'a gaz knight', spell: 'Enthrall' }, expect: 'Enthrall' },
-    { kind: 'heal', event: { target: 'You', amount: 50, spell: 'Superior Healing IV' }, expect: 'Superior Healing IV' },
-    { kind: 'buffApply', event: { spell: 'Quickness', target: 'self' }, expect: 'Quickness' },
-    { kind: 'buffFade', event: { spell: 'Swift Like the Wind' }, expect: 'Swift Like the Wind' },
-    { kind: 'buffWearOff', event: { spell: 'Alacrity', target: 'self' }, expect: 'Alacrity' },
-    { kind: 'buffExpired', event: { spell: 'Quickness', target: 'self' }, expect: 'Quickness' },
+  const cases: { event: SyntheticLogEvent; expect: string }[] = [
+    { event: { kind: 'castBegin', spell: 'Clarity II' }, expect: 'Clarity II' },
+    { event: { kind: 'castFizzle', spell: 'Allure VI' }, expect: 'Allure VI' },
+    { event: { kind: 'castInterrupted', spell: 'Rune I' }, expect: 'Rune I' },
+    { event: { kind: 'resist', spell: 'Mesmerization III' }, expect: 'Mesmerization III' },
+    { event: { kind: 'cc', mob: 'a gaz knight', spell: 'Enthrall' }, expect: 'Enthrall' },
+    { event: { kind: 'heal', target: 'You', amount: 50, spell: 'Superior Healing IV' }, expect: 'Superior Healing IV' },
+    { event: { kind: 'buffApply', spell: 'Quickness', target: 'self' }, expect: 'Quickness' },
+    { event: { kind: 'buffFade', spell: 'Swift Like the Wind' }, expect: 'Swift Like the Wind' },
+    { event: { kind: 'buffWearOff', spell: 'Alacrity', target: 'self' }, expect: 'Alacrity' },
+    { event: { kind: 'buffExpired', spell: 'Quickness', target: 'self' }, expect: 'Quickness' },
     // …and the three that do NOT call it `spell`:
-    { kind: 'poisonProc', event: { strike: 'Asp Venom Strike', target: 'a gaz knight' }, expect: 'Asp Venom Strike' },
-    { kind: 'poisonCoat', event: { poison: 'Asp Venom', who: 'you' }, expect: 'Asp Venom' },
+    { event: { kind: 'poisonProc', strike: 'Asp Venom Strike', target: 'a gaz knight' }, expect: 'Asp Venom Strike' },
+    { event: { kind: 'poisonCoat', poison: 'Asp Venom', who: 'you' }, expect: 'Asp Venom' },
     // damage: `skill` IS the spell for the typed-nuke and DoT shapes (log/parseCombat.ts).
-    { kind: 'damage', event: { dtype: 'spell', skill: 'Shock of Fire II' }, expect: 'Shock of Fire II' },
-    { kind: 'damage', event: { dtype: 'dot', skill: 'Envenomed Bolt' }, expect: 'Envenomed Bolt' }
+    { event: { kind: 'damage', dtype: 'spell', skill: 'Shock of Fire II' }, expect: 'Shock of Fire II' },
+    { event: { kind: 'damage', dtype: 'dot', skill: 'Envenomed Bolt' }, expect: 'Envenomed Bolt' }
   ]
   for (const c of cases) {
-    const [fired] = fire([ev({ ...c.event, kind: c.kind })])
-    assert.equal(fired.spell, c.expect, `${c.kind} must carry ${c.expect}`)
+    const [fired] = fire([ev(c.event)])
+    assert.equal(fired.spell, c.expect, `${c.event.kind} must carry ${c.expect}`)
   }
 })
 
 test('families that name no spell attach none — never an empty string, never a guess', () => {
-  const cases: { kind: LogEvent['kind']; event: Partial<LogEvent> }[] = [
-    { kind: 'zone', event: { zone: 'East Freeport' } },
-    { kind: 'loot', event: { item: 'a rusty dagger' } },
-    { kind: 'death', event: { name: 'a gaz knight', bySelf: true } },
-    { kind: 'uncharm', event: { mob: 'a gaz knight' } },
-    { kind: 'miss', event: { attacker: 'a gaz knight', target: 'You', mtype: 'miss' } },
+  const cases: { event: SyntheticLogEvent }[] = [
+    { event: { kind: 'zone', zone: 'East Freeport' } },
+    { event: { kind: 'loot', item: 'a rusty dagger' } },
+    { event: { kind: 'death', name: 'a gaz knight', bySelf: true } },
+    { event: { kind: 'uncharm', mob: 'a gaz knight' } },
+    { event: { kind: 'miss', attacker: 'a gaz knight', target: 'You', mtype: 'miss' } },
     // An AA name is not a spell name, and this family is where that line is drawn.
-    { kind: 'aaActivate', event: { name: 'Quick Buff' } },
+    { event: { kind: 'aaActivate', name: 'Quick Buff' } },
     // illusionFade names nothing by design (27-way ambiguous); poisonDry names only a group.
-    { kind: 'illusionFade', event: { target: 'self' } },
-    { kind: 'poisonDry', event: { group: 'combat' } },
+    { event: { kind: 'illusionFade', target: 'self' } },
+    { event: { kind: 'poisonDry', group: 'combat' } },
     // A melee swing's `skill` is a melee skill, and a damage shield's is an element.
-    { kind: 'damage', event: { dtype: 'melee', skill: 'Slashing' } },
-    { kind: 'damage', event: { dtype: 'ds', skill: 'thorns' } },
+    { event: { kind: 'damage', dtype: 'melee', skill: 'Slashing' } },
+    { event: { kind: 'damage', dtype: 'ds', skill: 'thorns' } },
     // 'unknown' is what a generic third-person coat line says — a stated absence, not a name.
-    { kind: 'poisonCoat', event: { poison: 'unknown', who: 'Pollux' } },
+    { event: { kind: 'poisonCoat', poison: 'unknown', who: 'Pollux' } },
     // A cc APPLICATION carries no spell (only its worn-off keep-alive does).
-    { kind: 'cc', event: { mob: 'a gaz knight' } },
+    { event: { kind: 'cc', mob: 'a gaz knight' } },
     // Blank/whitespace never becomes a spell.
-    { kind: 'castBegin', event: { spell: '   ' } }
+    { event: { kind: 'castBegin', spell: '   ' } }
   ]
   for (const c of cases) {
-    const [fired] = fire([ev({ ...c.event, kind: c.kind })])
-    assert.ok(fired, `${c.kind} still fires`)
-    assert.equal('spell' in fired, false, `${c.kind} must not claim a spell`)
+    const [fired] = fire([ev(c.event)])
+    assert.ok(fired, `${c.event.kind} still fires`)
+    assert.equal('spell' in fired, false, `${c.event.kind} must not claim a spell`)
   }
 })
 
