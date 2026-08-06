@@ -114,6 +114,15 @@ async function until(fn: () => Promise<boolean>, ms: number): Promise<boolean> {
  * fraction of it is far past the 60-second minimum selection.
  */
 async function dragRange(page: Page, sel: string): Promise<boolean> {
+  // The AA-pace panel can push the lower chart almost entirely below its column's viewport.
+  // Drag what a user can actually see: bring the chosen chart fully into that inner scroller
+  // after the ledger step (which may have changed the two-column layout) and only then measure.
+  const visible = await page.locator(sel).scrollIntoViewIfNeeded({ timeout: 10_000 }).then(
+    () => true,
+    () => false
+  )
+  if (!visible) return false
+  await sleep(150)
   if (!(await hoverAt(page, sel, 0.1, 0.5))) return false
   await page.mouse.down()
   await hoverAt(page, sel, 0.5, 0.5)

@@ -420,7 +420,11 @@ async function stepUpdateChipClearsPreferences(page: Page): Promise<void> {
     const r = document.querySelector(sel)?.getBoundingClientRect()
     return r ? { x: r.x + r.width / 2, y: r.y + r.height / 2 } : null
   }, `[data-testid="${chip}"]`)
-  if (!check('…and it has a box to hover', box !== null)) return
+  if (box === null) {
+    check('…and it has a box to hover', false)
+    return
+  }
+  check('…and it has a box to hover', true)
   await page.mouse.move(Math.round(box.x), Math.round(box.y))
   // Past MUI's default 100ms enterDelay and its transition, with room to spare.
   await sleep(1200)
@@ -440,7 +444,11 @@ async function stepUpdateChipClearsPreferences(page: Page): Promise<void> {
     }
     return { missed, poppers: document.querySelectorAll('.MuiTooltip-popper').length }
   })
-  if (!check('the Preferences row is in the DOM', probe !== null)) return
+  if (probe === null) {
+    check('the Preferences row is in the DOM', false)
+    return
+  }
+  check('the Preferences row is in the DOM', true)
   check(
     'with the update indicator hovered, Preferences is clickable along its FULL row',
     probe.missed.length === 0,

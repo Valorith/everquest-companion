@@ -8,7 +8,7 @@
  */
 
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, readFileSync, readdirSync, rmdirSync, statSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmdirSync, statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,8 +33,27 @@ const requireFromRoot = createRequire(join(ROOT, 'package.json'))
  */
 const OUT_DIR = join(ROOT, 'out-e2e')
 export const MAIN_ENTRY = join(OUT_DIR, 'main', 'index.js')
+const BUILD_INPUTS = [
+  'package.json',
+  'package-lock.json',
+  'electron.vite.config.ts',
+  'tsconfig.json',
+  'tsconfig.node.json',
+  'tsconfig.web.json'
+].map((p) => join(ROOT, p))
+/** Every stable entry named by electron.vite.config.ts. Hashed chunks are reached by these. */
+const EXPECTED_OUTPUTS = [
+  MAIN_ENTRY,
+  join(OUT_DIR, 'main', 'speechWorker.js'),
+  join(OUT_DIR, 'preload', 'index.js'),
+  join(OUT_DIR, 'preload', 'overlay.js'),
+  join(OUT_DIR, 'preload', 'cursor.js'),
+  join(OUT_DIR, 'renderer', 'index.html'),
+  join(OUT_DIR, 'renderer', 'overlay.html'),
+  join(OUT_DIR, 'renderer', 'cursor.html')
+]
 
-// ── build (reuse out-e2e/ when it's newer than every source file) ──────────────────────
+// ── build (reuse only when every stable entry is newer than every build input) ─────────
 
 function newestMtime(dir: string): number {
   let newest = 0
@@ -46,17 +65,10 @@ function newestMtime(dir: string): number {
 }
 
 function isFresh(): boolean {
-  let outMs = 0
-  try {
-    outMs = statSync(MAIN_ENTRY).mtimeMs
-  } catch {
-    outMs = 0
-  }
-  const srcMs = Math.max(
-    newestMtime(join(ROOT, 'src')),
-    statSync(join(ROOT, 'electron.vite.config.ts')).mtimeMs
-  )
-  return outMs > srcMs
+  if (EXPECTED_OUTPUTS.some((p) => !existsSync(p))) return false
+  const outMs = Math.min(...EXPECTED_OUTPUTS.map((p) => statSync(p).mtimeMs))
+  const inputMs = Math.max(newestMtime(join(ROOT, 'src')), ...BUILD_INPUTS.map((p) => statSync(p).mtimeMs))
+  return outMs > inputMs
 }
 
 /** electron-vite's CLI entry, via its package manifest — `bin` is the field that names it, and
@@ -134,6 +146,10 @@ export function buildIfStale(): void {
       { cwd: ROOT, stdio: 'inherit' }
     )
     if (res.status !== 0) throw new Error(`electron-vite build failed (exit ${String(res.status)})`)
+    const missing = EXPECTED_OUTPUTS.filter((p) => !existsSync(p))
+    if (missing.length) {
+      throw new Error(`e2e: build completed without expected entries: ${missing.join(', ')}`)
+    }
   } finally {
     try {
       rmdirSync(BUILD_LOCK)

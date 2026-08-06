@@ -52,12 +52,12 @@ async function findToastWindow(app: ElectronApplication): Promise<Page | null> {
   return null
 }
 
-/** Poll until the toast window exists (window creation + page load is asynchronous). */
+/** Poll until the toast window exists AND its React root/subscription is mounted. */
 async function waitForToastWindow(app: ElectronApplication, timeoutMs = 30_000): Promise<Page | null> {
   const t0 = Date.now()
   while (Date.now() - t0 < timeoutMs) {
     const w = await findToastWindow(app)
-    if (w) return w
+    if (w && (await countOf(w, '[data-testid="toast-overlay"]')) === 1) return w
     await sleep(400)
   }
   return null
@@ -80,6 +80,21 @@ function cardTexts(page: Page): Promise<string[]> {
   )
 }
 
+/** Wait for one synthetic card by its deliberately unique title; live cards are neighbours. */
+async function waitForCard(page: Page, title: string, timeoutMs = 10_000): Promise<string | null> {
+  await page
+    .waitForFunction(
+      (needle) =>
+        [...document.querySelectorAll('[data-testid="toast-card"]')].some((el) =>
+          (el as HTMLElement).innerText.includes(needle)
+        ),
+      title,
+      { timeout: timeoutMs }
+    )
+    .catch(() => undefined)
+  return (await cardTexts(page)).find((c) => c.includes(title)) ?? null
+}
+
 /**
  * The switch lives in Preferences → Overlays. It is ON out of the box now (owner, 2026-08-05),
  * so this step asserts the panel AGREES with the window rather than turning anything on — and
@@ -93,8 +108,15 @@ async function stepPreferences(page: Page): Promise<void> {
   if (!check('Preferences → Overlays offers the celebration toast', (await countOf(page, '[data-testid="pref-toast"]')) === 1)) {
     return
   }
-  // The switch's testid sits on the MUI root, so the checkbox is the input inside it (the
-  // telemetry pane's precedent).
+  // The hook deliberately starts closed, then hydrates from main asynchronously. Wait for the
+  // intended fresh-install default instead of sampling that placeholder render.
+  await page.waitForFunction(
+    () =>
+      (document.querySelector('[data-testid="pref-toast-enabled"] input') as HTMLInputElement | null)?.checked ===
+      true,
+    undefined,
+    { timeout: 15_000 }
+  ).catch(() => undefined)
   const on = await page.evaluate(
     (sel) => (document.querySelector(sel) as HTMLInputElement | null)?.checked,
     '[data-testid="pref-toast-enabled"] input'
@@ -119,26 +141,26 @@ async function stepBossToast(main: Page, toast: Page): Promise<void> {
     // the queue. The payload's own duration is honoured (and capped) by the validator.
     durationMs: 25_000
   })
-  await sleep(1000)
-  const cards = await cardTexts(toast)
-  if (!check('a boss kill sent over `toast:show` renders a card in the toast window', cards.length === 1, `${cards.length} card(s)`)) {
+  const boss = await waitForCard(toast, 'Lord Nagafen defeated')
+  if (boss === null) {
+    check('a boss kill sent over `toast:show` renders its own card in the toast window', false, 'missing')
     return
   }
-  check('…carrying the kill’s own title', cards[0].includes('Lord Nagafen defeated'), cards[0])
-  check('…and its tier/zone subtitle', cards[0].includes('D2'), cards[0])
+  check('a boss kill sent over `toast:show` renders its own card in the toast window', true, boss)
+  check('…carrying the kill’s own title', boss.includes('Lord Nagafen defeated'), boss)
+  check('…and its tier/zone subtitle', boss.includes('D2'), boss)
 }
 
 /** A refused payload must reach no window at all — the validator is main's, not the overlay's. */
 async function stepRefusal(main: Page, toast: Page): Promise<void> {
-  const before = (await cardTexts(toast)).length
   await send(main, { id: 'e2e-bogus', kind: 'somethingElse', title: 'should never render' })
   await send(main, { kind: 'bossKill', title: 'no id either' })
   await sleep(800)
   const after = await cardTexts(toast)
   check(
     'a payload with an unknown kind (or no id) renders NOTHING — main refuses it',
-    after.length === before,
-    `${after.length} card(s): ${after.join(' | ')}`
+    !after.some((c) => c.includes('should never render') || c.includes('no id either')),
+    after.join(' | ') || 'no cards'
   )
 }
 
@@ -153,10 +175,10 @@ async function stepQuestToast(main: Page, toast: Page): Promise<void> {
     focus: { view: 'posky' },
     durationMs: 25_000
   })
-  // Item resolution is local-first (the committed items DB), but give main a beat regardless.
-  await sleep(1500)
+  // Item resolution is local-first (the committed items DB), but still crosses main + IPC.
+  await waitForCard(toast, 'Quest complete: Test of Sacrifice')
   const cards = await cardTexts(toast)
-  const quest = cards.find((c) => c.includes('Quest complete'))
+  const quest = cards.find((c) => c.includes('Quest complete: Test of Sacrifice'))
   if (!check('a Sky completion renders its own card', !!quest, cards.join(' | ') || 'no cards')) return
   check('…titled with the quest', (quest ?? '').includes('Test of Sacrifice'), quest ?? '')
   check(
@@ -164,8 +186,11 @@ async function stepQuestToast(main: Page, toast: Page): Promise<void> {
     (quest ?? '').includes(REWARD),
     quest ?? ''
   )
-  const stacked = cards.length
-  check('…stacked under the boss card rather than replacing it', stacked === 2, `${stacked} card(s)`)
+  check(
+    '…stacked with the synthetic boss card rather than replacing it',
+    cards.some((c) => c.includes('Lord Nagafen defeated')),
+    cards.join(' | ')
+  )
 }
 
 /**
@@ -181,10 +206,8 @@ async function stepLevelUpToast(mainPage: Page, toast: Page): Promise<void> {
     focus: { view: 'leveling', level: DING_LEVEL },
     durationMs: 25_000
   })
-  await sleep(1000)
-  const cards = await cardTexts(toast)
-  const card = cards.find((c) => c.includes(`Level ${String(DING_LEVEL)}!`))
-  if (!check('a level-up sent over `toast:show` renders its own card', !!card, cards.join(' | ') || 'no cards')) {
+  const card = await waitForCard(toast, `Level ${String(DING_LEVEL)}!`)
+  if (!check('a level-up sent over `toast:show` renders its own card', !!card, (await cardTexts(toast)).join(' | ') || 'no cards')) {
     return
   }
   check('…subtitled with what the ding unlocked', (card ?? '').includes('new spells'), card ?? '')
