@@ -7,19 +7,21 @@
 # against the sub-account profile (see infra/README.md); `terraform plan` is the
 # review artifact and a human reads it.
 #
-# What it does prove, on every change to infra/ or to the shared contract:
+# What it proves on every infra, shared-contract, dependency, or type-config change:
 #
 #   fmt -check          the HCL is canonically formatted
 #   init -backend=false provider requirements resolve WITHOUT touching the S3
 #                       backend (no credentials, no state, no lock)
 #   validate            every resource/reference/type actually checks out
-#   node infra/build.mjs  the handler still BUNDLES — i.e. the Lambda's import of
-#                       validateSubmit from src/shared/feedback.ts is intact.
-#                       That last one is the point: it is what stops the client
-#                       and the server from drifting apart silently.
+#   typecheck:infra     the Lambda TypeScript and every imported shared contract
+#                       pass semantic checking under infra/tsconfig.json
+#   node infra/build.mjs  both handlers still BUNDLE with their shared validators.
+#                       Those last two gates stop the clients and servers from
+#                       drifting apart silently.
 #
-# The bundle step is why `src/shared/feedback.ts` is in the path filter: a change
-# to the contract can break the server bundle without touching a single .tf file.
+# The typecheck/bundle steps are why `src/shared/**`, the root dependency manifests,
+# and the relevant TypeScript configs are in the path filter: any of them can break
+# a Lambda without touching a single .tf file.
 #
 # ACTION PINNING follows build.yml — full 40-char commit SHAs with the floating
 # tag in a trailing comment, because a `@v4` tag is a MUTABLE pointer. Re-resolve
@@ -32,12 +34,23 @@ on:
     branches: [main]
     paths:
       - 'infra/**'
-      - 'src/shared/feedback.ts'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'tsconfig.json'
+      - 'tsconfig.node.json'
       - '.github/workflows/infra.yml'
   pull_request:
+    branches: [main]
     paths:
       - 'infra/**'
-      - 'src/shared/feedback.ts'
+      - 'src/shared/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.npmrc'
+      - 'tsconfig.json'
+      - 'tsconfig.node.json'
       - '.github/workflows/infra.yml'
   workflow_dispatch:
 
@@ -80,7 +93,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
-          node-version: 24
+          node-version: 24.19.0
           cache: npm
           cache-dependency-path: package-lock.json
 
@@ -89,6 +102,10 @@ jobs:
       # ~190 MB binary download keeps the check fast.
       - name: Install dependencies
         run: npm ci
+        working-directory: .
+
+      - name: Typecheck Lambda handlers and shared contracts
+        run: npm run typecheck:infra
         working-directory: .
 
       - name: Bundle the Lambda handler

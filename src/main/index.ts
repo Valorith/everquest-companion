@@ -56,6 +56,12 @@ import {
 } from './windows'
 import { OVERLAY_KINDS } from '../shared/types'
 
+// Headless Playwright launches can run in locked-down Windows shells where Chromium's
+// disposable GPU child cannot load under its restricted token (0xc0000135). The E2E renderer
+// is hidden and never validates GPU isolation, so relax that child only; production and the
+// normal dev app retain Electron's GPU-process sandbox.
+if (E2E) app.commandLine.appendSwitch('disable-gpu-sandbox')
+
 // --- custom schemes: the permanent image cache (eqimg://) and the speech cache (eqspeech://) ---
 // Scheme privileges MUST be declared before the app's `ready` event, so this runs at module
 // scope; each handler itself is installed in whenReady below. Electron permits exactly ONE

@@ -135,8 +135,9 @@ the retention details.
 
 ## Development
 
-Contributions welcome. Everything about building, testing, and the architecture lives in
-[`AGENTS.md`](AGENTS.md) — start there.
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md) for the supported
+toolchain, Windows-first setup, development commands, and pull-request workflow. The deeper
+architecture and project invariants live in [`AGENTS.md`](AGENTS.md).
 
 ## License
 

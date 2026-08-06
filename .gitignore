@@ -3,6 +3,7 @@ out/
 out-e2e/
 dist/
 release/
+*.tsbuildinfo
 .DS_Store
 *.log
 # ...EXCEPT the golden-window fixtures. They are COMMITTED so CI's `npm test` runs the full

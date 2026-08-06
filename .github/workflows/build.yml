@@ -6,9 +6,10 @@
 # them predate the eq-tools → everquest-companion rename, so their assets carry
 # the dead name. Publishing is now an explicit human act:
 #
-#   push to `main`      → typecheck + test + build the installer as a CI
+#   pull request / main → typecheck + test + build the installer as a CI
 #                         ARTIFACT only. Nothing is published; no tag, no
-#                         release, no update-feed movement.
+#                         release, no update-feed movement. The job's token is
+#                         read-only and no signing secrets are present.
 #
 #   push tag `v*`       → the ONE publish path: a full (non-prerelease) GitHub
 #                         Release. The version is stamped FROM THE TAG (CI-only
@@ -23,7 +24,7 @@
 # to `npm ci` plus the whole build (600+ packages of third-party code) on a path
 # that publishes nothing. Now:
 #
-#   job `build`   (non-tag refs) → permissions: contents: read   [no write anywhere]
+#   job `build`   (PR + non-tag refs) → permissions: contents: read [no write anywhere]
 #   job `release` (tag refs)     → permissions: contents: write  [the publish path]
 #
 # The `if:` guards are mutually exclusive, so exactly one job runs per event and
@@ -66,6 +67,8 @@ on:
   push:
     branches: [main]
     tags: ['v*']
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 # Least privilege at the top: no job gets a token scope it does not name.
@@ -94,11 +97,12 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
-          # 24 = the dev machine's major. NOT 20: `node --test tests/*.test.mts`
+          # 24.19.0 is pinned so local/CI failures cannot drift with a moving major.
+          # NOT 20: `node --test tests/*.test.mts`
           # relies on the runner's own glob expansion (pwsh/cmd don't expand), which
           # Node's test runner only does from v21 — on 20 the literal pattern is
           # "not found" and CI fails before it ever runs a test.
-          node-version: 24
+          node-version: 24.19.0
           cache: npm
 
       # `.npmrc` sets ignore-scripts=true, so this installs 600+ packages
@@ -150,7 +154,7 @@ jobs:
             release/**/*.exe
             release/**/*.blockmap
             release/**/*.yml
-          if-no-files-found: warn
+          if-no-files-found: error
 
   # =========================================================================
   # TAG REFS ONLY: the publish path. The ONLY job that holds a write token.
@@ -169,7 +173,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 (v4.4.0)
         with:
-          node-version: 24 # see the build job for why not 20
+          node-version: 24.19.0 # exact match with the build job; see there for why not 20
           cache: npm
 
       - name: Install dependencies
@@ -355,4 +359,4 @@ jobs:
             release/**/*.blockmap
             release/**/*.yml
             SHA256SUMS.txt
-          if-no-files-found: warn
+          if-no-files-found: error
